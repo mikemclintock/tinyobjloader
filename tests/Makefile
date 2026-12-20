@@ -52,7 +52,7 @@ tester_c_freestanding: tester_c_freestanding.c $(C_SRCS) $(C_DEPS)
 	$(CC) $(CFLAGS) -std=c11 -Wall -Wextra -ffreestanding -DTOBJ_NO_LIBC \
 		-I../src -o tester_c_freestanding tester_c_freestanding.c $(C_SRCS)
 
-check: check_c check_phys check_refine
+check: check_c check_phys check_refine check_spectral
 
 # Pure C11 test suite.
 check_c: check_c_default check_c_window check_c_features check_c_cr check_tess check_c_freestanding \
@@ -154,3 +154,10 @@ check_phys_lean:
 	  phys_test.c ../src/tiny_obj_c.c ../src/tobj_tess.c ../src/tobj_phys.c -lm; \
 	cd ../formal; lean Phys/Model.lean; \
 	  python3 -B Phys/diff.py lean Phys/Model.lean "$$tmp/phys_test" "$$tmp"
+
+.PHONY: check_spectral
+check_spectral: spectral_test
+	./spectral_test
+
+spectral_test: spectral_test.c ../src/tobj_spectral.c ../src/tobj_spectral.h $(C_SRCS) $(C_DEPS)
+	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -I../src -o spectral_test spectral_test.c $(C_SRCS) ../src/tobj_spectral.c -lm

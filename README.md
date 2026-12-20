@@ -72,6 +72,8 @@ Materials come from `.mtl` files named by `mtllib` and selected per face with
 * MaterialX node graphs inside `.mtl` (`mtlx_*` lines; `@node` input values are
   connections), read by `tobj_mtlx` and specified in Lean 4. See
   [mtlx-mtl.md](doc/mtlx-mtl.md).
+* Spectral materials (`Kd_spectral`, `Ke_spectral` and spectral EXR maps),
+  decoded by `tobj_spectral`. See [spectral-mtl.md](doc/spectral-mtl.md).
 * Any parameter the loader does not recognize is kept as a string key/value pair.
 
 ## Extensions
