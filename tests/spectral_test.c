@@ -100,7 +100,10 @@ static void test_sss(void) {
       "sss_boundary_transmittance_spectral 380 400 0.5 0.9\n"
       "sss_boundary_reflectance_spectral 380 400 0.2 0.05\n"
       "sss_g 0.8\nsss_unit_m 0.01\n"
-      "newmtl plain\nKd 1 1 1\nKd_spectral 380 400 1 1\n");
+      "newmtl plain\nKd 1 1 1\nKd_spectral 380 400 1 1\n"
+      "newmtl mapped\nsss_sigma_a_spectral 380 400 1 1\nsss_sigma_s_spectral 380 400 1 1\n"
+      "map_sss_boundary_transmittance_spectral maps/bt.exr\n"
+      "map_sss_boundary_reflectance_spectral  br.exr\n");
   tobj_spectral_material s;
   tobj_spectral_error e;
   CHECK(decode(&l.items[0], &s, &e));
@@ -110,10 +113,15 @@ static void test_sss(void) {
   CHECK(fabs(tobj_spectrum_eval(&s.sss_boundary_t, 380.0) - 0.5) < 1e-12);
   CHECK(fabs(tobj_spectrum_eval(&s.sss_boundary_r, 780.0) - 0.05) < 1e-12);
   CHECK(s.sss_g == 0.8 && s.sss_unit_m == 0.01);
+  CHECK(!s.map_sss_boundary_t && !s.map_sss_boundary_r);
   CHECK(fabs(l.items[0].ior - 1.4) < 1e-6);
   tobj_spectral_material_free(&s);
   CHECK(decode(&l.items[1], &s, &e));
   CHECK(!s.has_sss && s.sss_unit_m == 1.0 && s.sss_g == 0.0);
+  tobj_spectral_material_free(&s);
+  CHECK(decode(&l.items[2], &s, &e));
+  CHECK(s.has_sss && s.map_sss_boundary_t && strcmp(s.map_sss_boundary_t, "maps/bt.exr") == 0);
+  CHECK(s.map_sss_boundary_r && strcmp(s.map_sss_boundary_r, "br.exr") == 0);
   tobj_spectral_material_free(&s);
   tobj_material_list_free(&l);
 }
@@ -133,6 +141,12 @@ static void test_sss_rejects(void) {
   expect_reject("sss_g 0.5", "sss_g");
   expect_reject("sss_boundary_reflectance_spectral 380 400 0.1 0.1",
                 "sss_boundary_reflectance_spectral");
+  expect_reject("map_sss_boundary_transmittance_spectral t.exr",
+                "map_sss_boundary_transmittance_spectral");
+  expect_reject("sss_sigma_a_spectral 380 400 1 1\nsss_sigma_s_spectral 380 400 1 1\n"
+                "sss_boundary_reflectance_spectral 380 400 0.1 0.1\n"
+                "map_sss_boundary_reflectance_spectral r.exr",
+                "map_sss_boundary_reflectance_spectral");
 }
 
 int main(void) {

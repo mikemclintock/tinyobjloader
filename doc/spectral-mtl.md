@@ -67,6 +67,7 @@ random walk; the surface itself is a smooth dielectric interface of index
 | `sss_g` | number in [−0.999, 0.999] | Henyey–Greenstein anisotropy. Default 0. A renderer may use the reduced coefficient σs(1 − g) with g = 0 instead. |
 | `sss_boundary_transmittance_spectral` | spectrum in [0, 1] | Transmittance of a thin layer at the surface (an epidermis, a coat), applied once at every entry and every exit. Default 1. |
 | `sss_boundary_reflectance_spectral` | spectrum in [0, 1] | Diffuse reflectance of that layer for light that has crossed the interface: the share it scatters back before reaching the medium. Default 0. |
+| `map_sss_boundary_transmittance_spectral`, `map_sss_boundary_reflectance_spectral` | file | The two as reflective spectral EXRs, looked up by the face's `vt`, for a layer that varies over the surface (a skin texture). Exclusive with the inline forms. |
 | `sss_unit_m` | number > 0 | Length of one scene unit in metres, so the coefficients apply to scenes not modelled in metres. Default 1. |
 
 `sss_sigma_a_spectral` and `sss_sigma_s_spectral` go together, and the other
@@ -86,7 +87,8 @@ The C11 loader keeps the keys in `tobj_material.unknown_params`.
 - `tobj_spectral_parse(m->unknown_params, m->num_unknown_params, &out, &err)`
   fills a `tobj_spectral_material` (`kd`, `map_kd`, `ke`, `map_ke`,
   `ke_scale`, `has_spectral`, and for a medium `has_sss`, `sss_sigma_a`,
-  `sss_sigma_s`, `sss_boundary_t`, `sss_boundary_r`, `sss_g`, `sss_unit_m`), or returns 0 with
+  `sss_sigma_s`, `sss_boundary_t`, `sss_boundary_r`, `map_sss_boundary_t`,
+  `map_sss_boundary_r`, `sss_g`, `sss_unit_m`), or returns 0 with
   the offending key in `err`.
 - `tobj_spectrum_eval(&s, nm)` interpolates a spectrum.
 - `tobj_spectral_material_free` releases the sample arrays.

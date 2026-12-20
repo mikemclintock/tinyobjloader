@@ -137,6 +137,7 @@ int tobj_spectral_parse(const tobj_kv *params, size_t num_params,
   }
   int seen_kd = 0, seen_ke = 0, seen_mkd = 0, seen_mke = 0, seen_scale = 0;
   int seen_sa = 0, seen_ss = 0, seen_bt = 0, seen_br = 0, seen_g = 0, seen_unit = 0;
+  int seen_mbt = 0, seen_mbr = 0;
   for (size_t i = 0; i < num_params; i++) {
     const char *k = params[i].key, *v = params[i].value;
     int *seen = NULL;
@@ -149,6 +150,8 @@ int tobj_spectral_parse(const tobj_kv *params, size_t num_params,
     else if (strcmp(k, "sss_sigma_s_spectral") == 0) seen = &seen_ss;
     else if (strcmp(k, "sss_boundary_transmittance_spectral") == 0) seen = &seen_bt;
     else if (strcmp(k, "sss_boundary_reflectance_spectral") == 0) seen = &seen_br;
+    else if (strcmp(k, "map_sss_boundary_transmittance_spectral") == 0) seen = &seen_mbt;
+    else if (strcmp(k, "map_sss_boundary_reflectance_spectral") == 0) seen = &seen_mbr;
     else if (strcmp(k, "sss_g") == 0) seen = &seen_g;
     else if (strcmp(k, "sss_unit_m") == 0) seen = &seen_unit;
     else continue;
@@ -172,6 +175,14 @@ int tobj_spectral_parse(const tobj_kv *params, size_t num_params,
         set_err(err, k, unit ? "values must be in [0, 1]" : "values must be non-negative");
         goto fail;
       }
+    } else if (seen == &seen_mbt || seen == &seen_mbr) {
+      const char *path = trimmed_path(v);
+      if (!path) {
+        set_err(err, k, "missing file name");
+        goto fail;
+      }
+      if (seen == &seen_mbt) out->map_sss_boundary_t = path;
+      else out->map_sss_boundary_r = path;
     } else if (seen == &seen_g) {
       if (!one_number(v, -0.999, 0.999, &out->sss_g)) {
         set_err(err, k, "expected one number in [-0.999, 0.999]");
@@ -220,10 +231,22 @@ int tobj_spectral_parse(const tobj_kv *params, size_t num_params,
             "sss_sigma_a_spectral and sss_sigma_s_spectral go together");
     goto fail;
   }
-  if (!seen_sa && (seen_bt || seen_br || seen_g || seen_unit)) {
-    set_err(err, seen_bt   ? "sss_boundary_transmittance_spectral"
-                 : seen_br ? "sss_boundary_reflectance_spectral"
-                 : seen_g  ? "sss_g" : "sss_unit_m",
+  if (seen_bt && seen_mbt) {
+    set_err(err, "map_sss_boundary_transmittance_spectral",
+            "both sss_boundary_transmittance_spectral and its map_ form");
+    goto fail;
+  }
+  if (seen_br && seen_mbr) {
+    set_err(err, "map_sss_boundary_reflectance_spectral",
+            "both sss_boundary_reflectance_spectral and its map_ form");
+    goto fail;
+  }
+  if (!seen_sa && (seen_bt || seen_br || seen_mbt || seen_mbr || seen_g || seen_unit)) {
+    set_err(err, seen_bt    ? "sss_boundary_transmittance_spectral"
+                 : seen_br  ? "sss_boundary_reflectance_spectral"
+                 : seen_mbt ? "map_sss_boundary_transmittance_spectral"
+                 : seen_mbr ? "map_sss_boundary_reflectance_spectral"
+                 : seen_g   ? "sss_g" : "sss_unit_m",
             "needs sss_sigma_a_spectral and sss_sigma_s_spectral");
     goto fail;
   }

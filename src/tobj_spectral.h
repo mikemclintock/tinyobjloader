@@ -5,7 +5,7 @@
  * `map_Ke_spectral` and `Ke_spectral_scale` keys of a material, and the
  * subsurface medium keys `sss_sigma_a_spectral`, `sss_sigma_s_spectral`,
  * `sss_g`, `sss_boundary_transmittance_spectral`,
- * `sss_boundary_reflectance_spectral` and `sss_unit_m`. The loader
+ * `sss_boundary_reflectance_spectral` (or their `map_` forms) and `sss_unit_m`. The loader
  * already keeps unknown keys in `tobj_material.unknown_params`; this module
  * only interprets them, so classic readers ignore the extension and keep the
  * RGB `Kd`/`Ke` fallback. See doc/spectral-mtl.md for the format.
@@ -48,6 +48,8 @@ typedef struct tobj_spectral_material {
   tobj_spectrum sss_sigma_s;
   tobj_spectrum sss_boundary_t;
   tobj_spectrum sss_boundary_r; /* diffuse reflectance of that layer; absent: 0 */
+  const char *map_sss_boundary_t; /* reflective spectral EXRs of the two, by vt; */
+  const char *map_sss_boundary_r; /* NULL when absent */
   double sss_g;
   double sss_unit_m;
   int has_spectral;      /* any spectral key was present */
