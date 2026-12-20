@@ -53,6 +53,26 @@ channels `T.<λ>nm` for reflective and `S0.<λ>nm` for emissive images. A
 1 × 1 image is a constant spectrum. tinyexr reads both layouts
 (`exr_spectral_load_*`).
 
+## Subsurface medium
+
+A material may fill the closed surface it is applied to with a scattering
+medium (skin, wax, marble). The renderer then follows light inside it with a
+random walk; the surface itself is a smooth dielectric interface of index
+`Ni` (the standard key, default 1).
+
+| Key | Value | Meaning |
+| --- | --- | --- |
+| `sss_sigma_a_spectral` | spectrum ≥ 0 | Absorption coefficient, m⁻¹. |
+| `sss_sigma_s_spectral` | spectrum ≥ 0 | Scattering coefficient, m⁻¹. |
+| `sss_g` | number in [−0.999, 0.999] | Henyey–Greenstein anisotropy. Default 0. A renderer may use the reduced coefficient σs(1 − g) with g = 0 instead. |
+| `sss_boundary_transmittance_spectral` | spectrum in [0, 1] | Transmittance of a thin layer at the surface (an epidermis, a coat), applied once at every entry and every exit. Default 1. |
+| `sss_boundary_reflectance_spectral` | spectrum in [0, 1] | Diffuse reflectance of that layer for light that has crossed the interface: the share it scatters back before reaching the medium. Default 0. |
+| `sss_unit_m` | number > 0 | Length of one scene unit in metres, so the coefficients apply to scenes not modelled in metres. Default 1. |
+
+`sss_sigma_a_spectral` and `sss_sigma_s_spectral` go together, and the other
+`sss_` keys need them. `Kd`/`Kd_spectral` stay as the fallback for renderers
+without subsurface transport (for skin: its diffuse albedo).
+
 ## Errors
 
 A material whose spectral keys are malformed keeps its classic keys and gets
@@ -65,7 +85,9 @@ The C11 loader keeps the keys in `tobj_material.unknown_params`.
 
 - `tobj_spectral_parse(m->unknown_params, m->num_unknown_params, &out, &err)`
   fills a `tobj_spectral_material` (`kd`, `map_kd`, `ke`, `map_ke`,
-  `ke_scale`, `has_spectral`), or returns 0 with the offending key in `err`.
+  `ke_scale`, `has_spectral`, and for a medium `has_sss`, `sss_sigma_a`,
+  `sss_sigma_s`, `sss_boundary_t`, `sss_boundary_r`, `sss_g`, `sss_unit_m`), or returns 0 with
+  the offending key in `err`.
 - `tobj_spectrum_eval(&s, nm)` interpolates a spectrum.
 - `tobj_spectral_material_free` releases the sample arrays.
 

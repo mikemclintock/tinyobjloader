@@ -99,19 +99,44 @@ void tobj_spectral_material_free(tobj_spectral_material *m) {
   if (!m) return;
   free(m->kd.values);
   free(m->ke.values);
+  free(m->sss_sigma_a.values);
+  free(m->sss_sigma_s.values);
+  free(m->sss_boundary_t.values);
+  free(m->sss_boundary_r.values);
   memset(m, 0, sizeof *m);
   m->ke_scale = 1.0;
+  m->sss_unit_m = 1.0;
+}
+
+/* exactly one number in [lo, hi] */
+static int one_number(const char *v, double lo, double hi, double *out) {
+  const char *p = v ? v : "";
+  double s, extra;
+  if (next_number(&p, &s) != 1 || next_number(&p, &extra) != 0 || !(s >= lo) ||
+      !(s <= hi))
+    return 0;
+  *out = s;
+  return 1;
+}
+
+/* all samples >= 0 (and <= 1 if unit) */
+static int spectrum_in_range(const tobj_spectrum *s, int unit) {
+  for (size_t i = 0; i < s->count; i++)
+    if (!(s->values[i] >= 0.0) || (unit && s->values[i] > 1.0)) return 0;
+  return 1;
 }
 
 int tobj_spectral_parse(const tobj_kv *params, size_t num_params,
                         tobj_spectral_material *out, tobj_spectral_error *err) {
   memset(out, 0, sizeof *out);
   out->ke_scale = 1.0;
+  out->sss_unit_m = 1.0;
   if (err) {
     err->key = NULL;
     err->message[0] = '\0';
   }
   int seen_kd = 0, seen_ke = 0, seen_mkd = 0, seen_mke = 0, seen_scale = 0;
+  int seen_sa = 0, seen_ss = 0, seen_bt = 0, seen_br = 0, seen_g = 0, seen_unit = 0;
   for (size_t i = 0; i < num_params; i++) {
     const char *k = params[i].key, *v = params[i].value;
     int *seen = NULL;
@@ -120,6 +145,12 @@ int tobj_spectral_parse(const tobj_kv *params, size_t num_params,
     else if (strcmp(k, "map_Kd_spectral") == 0) seen = &seen_mkd;
     else if (strcmp(k, "map_Ke_spectral") == 0) seen = &seen_mke;
     else if (strcmp(k, "Ke_spectral_scale") == 0) seen = &seen_scale;
+    else if (strcmp(k, "sss_sigma_a_spectral") == 0) seen = &seen_sa;
+    else if (strcmp(k, "sss_sigma_s_spectral") == 0) seen = &seen_ss;
+    else if (strcmp(k, "sss_boundary_transmittance_spectral") == 0) seen = &seen_bt;
+    else if (strcmp(k, "sss_boundary_reflectance_spectral") == 0) seen = &seen_br;
+    else if (strcmp(k, "sss_g") == 0) seen = &seen_g;
+    else if (strcmp(k, "sss_unit_m") == 0) seen = &seen_unit;
     else continue;
     if (*seen) {
       set_err(err, k, "key given more than once");
@@ -127,7 +158,31 @@ int tobj_spectral_parse(const tobj_kv *params, size_t num_params,
     }
     *seen = 1;
     out->has_spectral = 1;
-    if (seen == &seen_kd || seen == &seen_ke) {
+    if (seen == &seen_sa || seen == &seen_ss || seen == &seen_bt || seen == &seen_br) {
+      int unit = seen == &seen_bt || seen == &seen_br;
+      tobj_spectrum *s = seen == &seen_sa   ? &out->sss_sigma_a
+                         : seen == &seen_ss ? &out->sss_sigma_s
+                         : seen == &seen_bt ? &out->sss_boundary_t
+                                            : &out->sss_boundary_r;
+      if (!tobj_spectrum_parse(v, s, err)) {
+        if (err) err->key = k;
+        goto fail;
+      }
+      if (!spectrum_in_range(s, unit)) {
+        set_err(err, k, unit ? "values must be in [0, 1]" : "values must be non-negative");
+        goto fail;
+      }
+    } else if (seen == &seen_g) {
+      if (!one_number(v, -0.999, 0.999, &out->sss_g)) {
+        set_err(err, k, "expected one number in [-0.999, 0.999]");
+        goto fail;
+      }
+    } else if (seen == &seen_unit) {
+      if (!one_number(v, 1e-300, 1e300, &out->sss_unit_m)) {
+        set_err(err, k, "expected one positive number");
+        goto fail;
+      }
+    } else if (seen == &seen_kd || seen == &seen_ke) {
       tobj_spectrum *s = seen == &seen_kd ? &out->kd : &out->ke;
       if (!tobj_spectrum_parse(v, s, err)) {
         if (err) err->key = k;
@@ -160,6 +215,19 @@ int tobj_spectral_parse(const tobj_kv *params, size_t num_params,
     set_err(err, "map_Ke_spectral", "both Ke_spectral and map_Ke_spectral");
     goto fail;
   }
+  if (seen_sa != seen_ss) {
+    set_err(err, seen_sa ? "sss_sigma_s_spectral" : "sss_sigma_a_spectral",
+            "sss_sigma_a_spectral and sss_sigma_s_spectral go together");
+    goto fail;
+  }
+  if (!seen_sa && (seen_bt || seen_br || seen_g || seen_unit)) {
+    set_err(err, seen_bt   ? "sss_boundary_transmittance_spectral"
+                 : seen_br ? "sss_boundary_reflectance_spectral"
+                 : seen_g  ? "sss_g" : "sss_unit_m",
+            "needs sss_sigma_a_spectral and sss_sigma_s_spectral");
+    goto fail;
+  }
+  out->has_sss = seen_sa;
   return 1;
 fail:
   tobj_spectral_material_free(out);

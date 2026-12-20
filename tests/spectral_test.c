@@ -66,7 +66,7 @@ static void test_inline_and_map(void) {
 }
 
 static void expect_reject(const char *body, const char *key) {
-  char mtl[512];
+  char mtl[1024];
   snprintf(mtl, sizeof mtl, "newmtl m\nKd 1 1 1\n%s\n", body);
   tobj_material_list l = parse(mtl);
   tobj_spectral_material s;
@@ -92,9 +92,54 @@ static void test_rejects(void) {
   expect_reject("Ke_spectral_scale 1 2", "Ke_spectral_scale");
 }
 
+static void test_sss(void) {
+  tobj_material_list l = parse(
+      "newmtl skin\nKd 0.6 0.4 0.3\nNi 1.4\n"
+      "sss_sigma_a_spectral 380 400 2000 50\n"
+      "sss_sigma_s_spectral 380 400 4000 2000\n"
+      "sss_boundary_transmittance_spectral 380 400 0.5 0.9\n"
+      "sss_boundary_reflectance_spectral 380 400 0.2 0.05\n"
+      "sss_g 0.8\nsss_unit_m 0.01\n"
+      "newmtl plain\nKd 1 1 1\nKd_spectral 380 400 1 1\n");
+  tobj_spectral_material s;
+  tobj_spectral_error e;
+  CHECK(decode(&l.items[0], &s, &e));
+  CHECK(s.has_sss && s.has_spectral);
+  CHECK(fabs(tobj_spectrum_eval(&s.sss_sigma_a, 580.0) - 1025.0) < 1e-9);
+  CHECK(fabs(tobj_spectrum_eval(&s.sss_sigma_s, 780.0) - 2000.0) < 1e-9);
+  CHECK(fabs(tobj_spectrum_eval(&s.sss_boundary_t, 380.0) - 0.5) < 1e-12);
+  CHECK(fabs(tobj_spectrum_eval(&s.sss_boundary_r, 780.0) - 0.05) < 1e-12);
+  CHECK(s.sss_g == 0.8 && s.sss_unit_m == 0.01);
+  CHECK(fabs(l.items[0].ior - 1.4) < 1e-6);
+  tobj_spectral_material_free(&s);
+  CHECK(decode(&l.items[1], &s, &e));
+  CHECK(!s.has_sss && s.sss_unit_m == 1.0 && s.sss_g == 0.0);
+  tobj_spectral_material_free(&s);
+  tobj_material_list_free(&l);
+}
+
+static void test_sss_rejects(void) {
+  expect_reject("sss_sigma_a_spectral 380 400 1 1", "sss_sigma_s_spectral");
+  expect_reject("sss_sigma_s_spectral 380 400 1 1", "sss_sigma_a_spectral");
+  expect_reject("sss_sigma_a_spectral 380 400 1 -1\nsss_sigma_s_spectral 380 400 1 1",
+                "sss_sigma_a_spectral");
+  expect_reject("sss_sigma_a_spectral 380 400 1 1\nsss_sigma_s_spectral 380 400 1 1\n"
+                "sss_boundary_transmittance_spectral 380 400 0.5 1.5",
+                "sss_boundary_transmittance_spectral");
+  expect_reject("sss_sigma_a_spectral 380 400 1 1\nsss_sigma_s_spectral 380 400 1 1\n"
+                "sss_g 1", "sss_g");
+  expect_reject("sss_sigma_a_spectral 380 400 1 1\nsss_sigma_s_spectral 380 400 1 1\n"
+                "sss_unit_m 0", "sss_unit_m");
+  expect_reject("sss_g 0.5", "sss_g");
+  expect_reject("sss_boundary_reflectance_spectral 380 400 0.1 0.1",
+                "sss_boundary_reflectance_spectral");
+}
+
 int main(void) {
   test_inline_and_map();
   test_rejects();
+  test_sss();
+  test_sss_rejects();
   if (failures) {
     fprintf(stderr, "spectral_test: %d failure(s)\n", failures);
     return 1;
