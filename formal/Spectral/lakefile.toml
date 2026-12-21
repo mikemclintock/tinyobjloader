@@ -1,0 +1,9 @@
+name = "spectralmtl"
+defaultTargets = ["SpectralMtl", "spectralmtl"]
+
+[[lean_lib]]
+name = "SpectralMtl"
+
+[[lean_exe]]
+name = "spectralmtl"
+root = "Main"

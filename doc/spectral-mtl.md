@@ -57,8 +57,11 @@ channels `T.<λ>nm` for reflective and `S0.<λ>nm` for emissive images. A
 
 A material may fill the closed surface it is applied to with a scattering
 medium (skin, wax, marble). The renderer then follows light inside it with a
-random walk; the surface itself is a smooth dielectric interface of index
-`Ni` (the standard key, default 1).
+random walk; the surface itself is a dielectric interface of index `Ni` (the
+standard key, default 1). It is smooth unless the standard PBR key `Pr`
+(roughness, default 0) is given: then the outer reflection is a GGX microfacet
+lobe of α = Pr², while refraction into the medium stays smooth (spectral_pt in
+LightRT).
 
 | Key | Value | Meaning |
 | --- | --- | --- |
@@ -93,4 +96,7 @@ The C11 loader keeps the keys in `tobj_material.unknown_params`.
 - `tobj_spectrum_eval(&s, nm)` interpolates a spectrum.
 - `tobj_spectral_material_free` releases the sample arrays.
 
-Tests: `tests/spectral_test.c` (`make -C tests check_spectral`).
+Tests: `tests/spectral_test.c` (`make -C tests check_spectral`). The Lean
+specification in `formal/Spectral` proves that every accepted material obeys
+the rules above, and `formal/Spectral/tools/diff.sh` checks it against
+`tobj_spectral_parse`.
