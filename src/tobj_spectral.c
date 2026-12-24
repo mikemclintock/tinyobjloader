@@ -83,7 +83,7 @@ int tobj_spectrum_parse(const char *text, tobj_spectrum *out,
 double tobj_spectrum_eval(const tobj_spectrum *s, double nm) {
   if (!s || !s->values || s->count == 0) return 0.0;
   double x = (nm - s->start_nm) / s->step_nm;
-  if (x < 0.0 || x > (double)(s->count - 1)) return 0.0;
+  if (!(x >= 0.0) || x > (double)(s->count - 1)) return 0.0; /* NaN fails closed */
   size_t i = (size_t)x;
   if (i >= s->count - 1) return s->values[s->count - 1];
   double t = x - (double)i;

@@ -52,6 +52,7 @@ static void test_inline_and_map(void) {
   CHECK(fabs(tobj_spectrum_eval(&s.kd, 600.0) - 0.9) < 1e-12);
   CHECK(tobj_spectrum_eval(&s.kd, 399.0) == 0.0);
   CHECK(tobj_spectrum_eval(&s.kd, 601.0) == 0.0);
+  CHECK(tobj_spectrum_eval(&s.kd, NAN) == 0.0);
   tobj_spectral_material_free(&s);
 
   CHECK(decode(&l.items[1], &s, &e));
